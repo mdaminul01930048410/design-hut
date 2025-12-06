@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Design Store - Touch of Heart</title>
+  <style>
+    /* Simple, clean styles */
+    :root{
+      --maxw:1000px;
+      --accent:#0a74ff;
+      --card-bg:#fff;
+      --bg:#f6f8fb;
+      --muted:#6b7280;
+    }
+    *{box-sizing:border-box;font-family:Inter, system-ui, Arial, sans-serif}
+    body{margin:0;background:var(--bg);color:#111;padding:28px;display:flex;justify-content:center}
+    .container{width:100%;max-width:var(--maxw)}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    .logo{width:56px;height:56px;border-radius:8px;background:linear-gradient(135deg,#0a74ff,#7c3aed);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:6px 0 18px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+    .card{background:var(--card-bg);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(10,10,10,0.06)}
+    .thumb{height:140px;border-radius:8px;background:#eee;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .title{font-weight:700;margin:10px 0 6px}
+    .desc{font-size:13px;color:var(--muted);margin-bottom:10px}
+    .price{font-size:18px;font-weight:700;margin-bottom:10px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .btn{padding:8px 10px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+    .btn-buy{background:var(--accent);color:#fff}
+    .btn-info{background:#f3f4f6;color:#111}
+    footer{margin-top:22px;color:var(--muted);font-size:14px}
+    /* modal */
+    .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px}
+    .modal{background:#fff;padding:18px;border-radius:12px;max-width:520px;width:100%;box-shadow:0 12px 34px rgba(10,10,10,.12)}
+    .modal h3{margin-top:0}
+    .close{background:#eee;border:0;padding:8px 10px;border-radius:8px;cursor:pointer}
+    .field{margin:10px 0}
+    .muted{color:var(--muted);font-size:13px}
+    .download-link{display:block;padding:8px 10px;border-radius:8px;background:#f3f4f6;text-decoration:none;color:#111;margin-top:10px}
+    .hint{font-size:13px;color:var(--muted);margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">DH</div>
+      <div>
+        <h1>Design Store - Touch of Heart</h1>
+        <p class="lead">ডাউনলোড পেতে পেমেন্ট করুন, তারপর ট্রানজেকশন আইডি দিয়ে Telegram-এ যোগাযোগ করুন।</p>
+      </div>
+    </header>
+
+    <!-- Product grid -->
+    <div class="grid" id="productGrid">
+      <!-- Product cards will be injected here by JS -->
+    </div>
+
+    <footer>
+      <div>Payment methods: Bkash / Nagad / Bank transfer (আপনি যেটা চান)।</div>
+      <div class="hint">উদাহরণ: পেমেন্ট হলে গ্রাহক আপনাকে Telegram-এ Txn ID পাঠাবে — আপনি ম্যানুয়ালি Telegram Channel-এর ফাইল লিংক পাঠাবেন।</div>
+    </footer>
+  </div>
+
+  <!-- Modal: Product details & Buy -->
+  <div class="modal-back" id="modalBack">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 id="modalTitle">Product</h3>
+        <button class="close" id="modalClose">Close</button>
+      </div>
+
+      <p id="modalDesc" class="muted">Description</p>
+      <div class="field"><strong>Price: </strong><span id="modalPrice"></span> ৳</div>
+
+      <div style="margin-top:8px">
+        <button class="btn btn-buy" id="payButton">Buy Now (Pay)</button>
+        <button class="btn btn-info" id="contactButton">Contact on Telegram</button>
+      </div>
+
+      <div id="afterPay" style="margin-top:12px;display:none">
+        <div class="muted">আপনি পেমেন্ট শেষে নিচের জায়গায় ট্রানজেকশন আইডি দিয়ে সাবমিট করলে আমরা আপনার Telegram-এ ডাউনলোড লিংক পাঠাবো (ম্যানুয়ালি)।</div>
+        <div class="field">
+          <input type="text" id="txnInput" placeholder="Payment TXN / Ref ID" style="width:100%;padding:10px;border-radius:8px;border:1px solid #e5e7eb" />
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-buy" id="submitTxn">Submit TXN</button>
+          <button class="btn btn-info" id="showDownload">Show Download Link (Demo)</button>
+        </div>
+
+        <a id="downloadLink" class="download-link" href="#" target="_blank" style="display:none">Download from Telegram</a>
+      </div>
+
+      <div class="hint" style="margin-top:10px">
+        <strong>Owner note:</strong> Telegram file links should be added to each product in the code (see README comments).
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* === CONFIG: change these to match your products and links ===
+       For each product put:
+         id, title, description, price (BDT), thumb (image url), payment_link (your payment page or bKash link), telegram_link (t.me/... or https://t.me/...)
+       Keep telegram_link empty if you want to deliver manually.
+    */
+    const PRODUCTS = [
+      {
+        id: "p-001",
+        title: "Saree Allover Pattern #01",
+        description: "3000x3000 px, high-res allover repeat pattern. PSD + PNG.",
+        price: 250,
+        thumb: "https://picsum.photos/seed/p1/800/600",
+        payment_link: "https://example.com/pay/bkash?p=p-001", // replace with your real payment link
+        telegram_link: "https://t.me/yourchannel/123" // replace with the file link from your Telegram channel
+      },
+      {
+        id: "p-002",
+        title: "Shirting Design #07",
+        description: "Seamless shirting design, layered PSD included.",
+        price: 200,
+        thumb: "https://picsum.photos/seed/p2/800/600",
+        payment_link: "https://example.com/pay/bkash?p=p-002",
+        telegram_link: "https://t.me/yourchannel/124"
+      },
+      {
+        id: "p-003",
+        title: "Three-piece Border Set",
+        description: "Border and motif set for three-piece sarees. Vector & PNG.",
+        price: 300,
+        thumb: "https://picsum.photos/seed/p3/800/600",
+        payment_link: "https://example.com/pay/bkash?p=p-003",
+        telegram_link: "" // empty => you will send link manually
+      }
+    ];
+
+    // RENDER PRODUCTS
+    const grid = document.getElementById('productGrid');
+    PRODUCTS.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="thumb"><img src="${p.thumb}" alt="${p.title}" /></div>
+        <div class="title">${p.title}</div>
+        <div class="desc">${p.description}</div>
+        <div class="price">${p.price} ৳</div>
+        <div class="actions">
+          <button class="btn btn-buy" data-id="${p.id}">Buy</button>
+          <button class="btn btn-info" data-id-info="${p.id}">View</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    // Modal logic
+    const modalBack = document.getElementById('modalBack');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalDesc = document.getElementById('modalDesc');
+    const modalPrice = document.getElementById('modalPrice');
+    const payButton = document.getElementById('payButton');
+    const contactButton = document.getElementById('contactButton');
+    const afterPay = document.getElementById('afterPay');
+    const txnInput = document.getElementById('txnInput');
+    const submitTxn = document.getElementById('submitTxn');
+    const showDownload = document.getElementById('showDownload');
+    const downloadLink = document.getElementById('downloadLink');
+    let currentProduct = null;
+
+    function openModal(product){
+      currentProduct = product;
+      modalTitle.textContent = product.title;
+      modalDesc.textContent = product.description;
+      modalPrice.textContent = product.price;
+      afterPay.style.display = 'none';
+      txnInput.value = '';
+      downloadLink.style.display = 'none';
+      modalBack.style.display = 'flex';
+    }
+
+    document.getElementById('modalClose').addEventListener('click', ()=> modalBack.style.display = 'none');
+
+    // Buy button click -> open modal then redirect to payment when user clicks Pay
+    document.querySelectorAll('[data-id]').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        const id = btn.getAttribute('data-id');
+        const prod = PRODUCTS.find(x=>x.id===id);
+        openModal(prod);
+      });
+    });
+
+    // View button opens modal too
+    document.querySelectorAll('[data-id-info]').forEach(btn=>{
+      btn.addEventListener('click', e=>{
+        const id = btn.getAttribute('data-id-info');
+        const prod = PRODUCTS.find(x=>x.id===id);
+        openModal(prod);
+      });
+    });
+
+    payButton.addEventListener('click', ()=>{
+      if(!currentProduct) return;
+      // open payment link in new tab
+      if(currentProduct.payment_link){
+        window.open(currentProduct.payment_link, '_blank');
+        // show after-pay UI so user can submit txn id
+        afterPay.style.display = 'block';
+      } else {
+        alert('Owner: No payment link set for this product. Please contact admin.');
+      }
+    });
+
+    contactButton.addEventListener('click', ()=>{
+      // Open Telegram link to contact you (change username)
+      // Replace @yourusername below with your Telegram username or a chat link
+      window.open('https://t.me/yourusername', '_blank');
+    });
+
+    // Submit txn -> demo behavior: we'll just store locally (no server)
+    submitTxn.addEventListener('click', ()=>{
+      const txn = txnInput.value.trim();
+      if(!txn){ alert('Please enter TXN / Ref ID after payment.'); return; }
+      // In a real store you would verify server-side. Here we just show a message.
+      alert('আপনি TXN সাবমিট করেছেন। আপনি Telegram-এ আমাদের জানান (Txn: ' + txn + '). আপনার ফাইল ম্যানুয়ালি পাঠানো হবে।');
+    });
+
+    // Show Download Link (Demo) => only if telegram_link is provided in PRODUCTS
+    showDownload.addEventListener('click', ()=>{
+      if(!currentProduct) return;
+      if(currentProduct.telegram_link){
+        downloadLink.href = currentProduct.telegram_link;
+        downloadLink.textContent = 'Download: Telegram file link';
+        downloadLink.style.display = 'block';
+      } else {
+        downloadLink.style.display = 'none';
+        alert('Owner note: No Telegram file link configured for this product. You should upload the file to your Telegram channel and paste the link in the PRODUCTS config in the HTML.');
+      }
+    });
+
+    // close modal when clicking outside content
+    modalBack.addEventListener('click', (ev)=>{
+      if(ev.target === modalBack) modalBack.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
